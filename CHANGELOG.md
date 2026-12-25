@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.2 — 2026-12-25
+
+- 修复宿主报错 `unknown variant unsupported`：`classify` 的 `kind` 现在严格限定为宿主支持的 `quota_limited` / `token_expired` / `content_blocked` / `fatal`。429 归入 `quota_limited`，`plan_required` 与其他 403 归入 `fatal`；原始 HTTP 状态、上游错误码和套餐提示保持不变。
+
+## 0.2.1 — 2026-12-25
+
+- 改进空模型目录的诊断信息：明确当前 Key 可能属于 Free（仅限官方 App）或未启用外部模型，外部 API 调用需要 Starter 或 Pro；保留当前模型清单，不恢复客户端伪装或套餐限制绕过。
+
+## 0.2.0 — 2026-12-25
+
+Agent2API 原生 Rust/WASM 重写（插件 ID `agent2api-wasm-ccode`，provider `ccode`，版本 `0.2.0`）：
+
+- 从原 magpie JS 插件重写为 Agent2API WASM 提供商：API Key 登录（手动粘贴与凭据文本导入）、动态模型目录（60 秒缓存并回退 6 个静态模型）、OpenAI 兼容流式聊天、5 小时/周/月美元额度窗口与付费 credits 余额查询。
+- **许可变更（经用户选择）**：插件整体改为 **AGPL-3.0-only**（依赖的官方 `agent2api-wasm-sdk` 为 AGPL-3.0-only）；原 **Apache-2.0** 许可文本原样保留在 `licenses/Apache-2.0`，改造来源与原归属记录在 `NOTICE`。
+- **移除门禁绕过**：不再伪造官方客户端 User-Agent / `x-ccode-client` 标识头，不再注入或改写 system prompt；按 CCode 官方文档，Free 套餐仅限官方 App，外部 API 调用需要 Starter 或 Pro 套餐。
+- 新增 `pack.json` / `wasm.json`、零第三方依赖的确定性打包脚本 `scripts/pack.py`（可用 `python -I` 运行，支持 `--validate-only` / `--wasm` / `--output-dir`）以及 Rust stable + wasm32 CI。
+- 尚未在真实 Agent2API 中安装，也未使用真实账号进行真实网络验证；`wasm.json` 的 `verified` 保持 `false`。
+- 旧 JS 实现已移除，0.1.x 历史保留。
+
 ## 0.1.5 — 2026-12-24
 
 修 issue #2（CLI 1.12.9 起服务端收紧外部调用校验，2026-12-24 九门探针矩阵实锤）：

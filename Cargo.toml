@@ -1,0 +1,22 @@
+[package]
+name = "agent2api-wasm-ccode"
+version = "0.2.2"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "Agent2API native WASM provider for CCode (ccode.si) subscriptions"
+repository = "https://github.com/aqiu817/magpie-ccode"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+agent2api-wasm-sdk = { git = "https://github.com/ProvidersPlugin/Agent2Providers.git", rev = "06f39dd8b81ffddc7bb4892c68c6e7eda00cdd4e", package = "agent2api-wasm-sdk" }
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

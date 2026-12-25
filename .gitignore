@@ -1,0 +1,16 @@
+# Rust build output
+/target/
+/dist/
+*.wasm
+*.zip
+*.zip.sha256
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Local signing keys
+*.key.json
+
+# Keep bundled plugin assets tracked
+!assets/**

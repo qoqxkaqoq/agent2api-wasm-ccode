@@ -1,42 +1,79 @@
-# magpie-ccode
+# Agent2API CCode Provider
 
-A [magpie](https://usemagpie.ai) provider plugin for [CCode](https://ccode.si) ("the coding agent for every model, in your terminal") and its subscription plans.
+[简体中文](README.md)
 
-- **Plans**: CCode's own Free ($10/month) / Starter ($1 for $5) / Pro ($10 for $70) — one API key created at [app.ccode.si/keys](https://app.ccode.si/keys), sign in and go.
-- **Models**: GLM 5.3 / GLM 5.3 Flash / Kimi K3.1 Pro / DeepSeek V4.1 Flash / Qwen 4 Max / Qwen 3.8 Max (all 1M context). The catalog is fetched at runtime (`GET /v1/models`) and falls back to a built-in static table.
-- **Quota**: the plan's dollar-denominated windows (5-hour / weekly / monthly, `GET /v1/limits`) plus the credits balance for paid plans (`GET /v1/key`), shown in magpie's account usage.
+A native Rust/WASM provider plugin that connects a [CCode](https://ccode.si) (ccode.si) subscription to [Agent2API](https://github.com/aimod-cc/Agent2API).
 
-## Install
+- **Plugin ID**: `agent2api-wasm-ccode`
+- **Provider**: `ccode`
+- **Version**: `0.2.2`
+- **Entry**: `wasm32-unknown-unknown` → `ccode.wasm`
 
-Install from the GitHub source in magpie's plugin settings:
+> **Verification status**: this repository has completed implementation and local packaging checks, but it has **not been installed in a live Agent2API instance and has not been verified against a real CCode account or live network**. `verified` remains `false` in `wasm.json`.
 
-```
-aqiu817/magpie-ccode
-```
+## Features
 
-## Sign in
+- **API Key sign-in**: create an `sk-` API key at [app.ccode.si/keys](https://app.ccode.si/keys) and paste it into the CCode provider in Agent2API. Importing a credential text is also supported.
+- **Dynamic model catalog**: fetches models from `GET https://api.ccode.si/v1/models` (60-second cache) and filters `-free` twin entries; falls back to six built-in static models (GLM 5.3 / GLM 5.3 Flash / Kimi K3.1 Pro / DeepSeek V4.1 Flash / Qwen 4 Max / Qwen 3.8 Max) when the catalog is unavailable.
+- **Streaming chat**: forwards OpenAI-compatible SSE chat through `POST https://api.ccode.si/v1/chat/completions`, preserving the caller's messages, tool definitions, and reasoning parameters.
+- **Quota**: reads the 5-hour / weekly / monthly USD windows from `GET /v1/limits` and the paid-plan credits balance from `GET /v1/key`.
 
-1. Create an API key at [app.ccode.si/keys](https://app.ccode.si/keys).
-2. In magpie, sign in to the CCode provider and paste the key.
+## Plans and external API boundary
 
-## How it works
+Per CCode's official documentation, the **Free plan works only inside the official CCode app**; calling the API from external tools requires a **Starter or Pro** plan. A Free API key used from an external tool may receive `403 plan_required`; the plugin surfaces that error and does not bypass it.
 
-- Chat requests go through the OpenAI-compatible `/v1/chat/completions` (magpie's gateway converts automatically). The plugin adds an `x-ccode-client: ccode/1.12.2` client tag header and a custom User-Agent to every request.
-- Free allowance: CCode's free plan includes $10 a month ($2 per 5 hours / $5 a week), 4 concurrent requests, 30 RPM. Credits are spent at each model maker's official price.
+This plugin **does not impersonate the official client**: it does not send an `x-ccode-client` header, does not spoof the official User-Agent, and **does not inject or rewrite the system prompt**.
 
-## Known limitations (please read)
+## Installation
 
-- **Free plan external access diverges from the docs**: CCode's [API docs](https://ccode.si/docs/api) say "Other tools need a paid plan. The Free plan and launch offers work in the CCode app only". The plugin sends an `x-ccode-client: ccode/1.12.2` client tag header, and as tested on 2026-11-28 the server admits free keys carrying it. That is the server's observed behavior, not a documented promise — the check may tighten at any time. If it does, free keys get `403 plan_required`; the plugin translates that into a bilingual hint (upgrade to Starter/Pro or use the official app) instead of hammering the quota.
-- `-free`-suffixed twin models (same price as the named ones) are filtered on purpose: external calls spend the same monthly pool and the upstream injects an extra system prompt, so there is no benefit.
-- Server-side tools (web search, web fetch, code execution) are refused upstream with `unsupported_feature`; magpie's tools are client-side function tools and are unaffected.
-- 429 / 503 / 529 back off per `Retry-After`; the catalog refreshes every 60s and backs off when rate-limited.
+Build the ZIP as described below, then in Agent2API:
 
-## Development
+1. Open **Plugins → More actions → Install from file**.
+2. Choose the local ZIP: `dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip`.
+3. Review the origin `https://api.ccode.si` and the permission list shown before installation, then confirm.
+
+This document does not claim that the plugin has been installed on your machine or verified over a live network.
+
+## Build
+
+Requires Rust stable, the `wasm32-unknown-unknown` target, and Python 3.11+ (the pack script uses the standard-library `tomllib`).
 
 ```bash
-npm test        # node --test test/*.test.mjs
+rustup target add wasm32-unknown-unknown
+cargo test --locked
+cargo build --release --target wasm32-unknown-unknown --locked
+python -I scripts/pack.py
 ```
+
+Artifacts:
+
+- `target/wasm32-unknown-unknown/release/agent2api_wasm_ccode.wasm`
+- `dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip`
+- `dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip.sha256`
+
+Validate manifests, assets, and licenses only (no built wasm required):
+
+```bash
+python -I scripts/pack.py --validate-only
+```
+
+Explicit wasm and output directory:
+
+```bash
+python -I scripts/pack.py --wasm path/to/ccode.wasm --output-dir dist
+```
+
+## Permissions and network allowlist
+
+`wasm.json` declares least-privilege permissions:
+
+- **Origins**: only `https://api.ccode.si` (exact origin; no wildcard, no path).
+- **Capabilities**: `http.v1`, `resources.v1`, `http.timeout.v1`, `accounts.cas.v1`, `accounts.identity.v1`, `clock.v1`, `catalog.v1`, `chat.stream.v1`, `login.forms.v1`, `errors.v1`.
+- **Resources**: `memory_mib: 128`, `concurrency: 4`, `verified: false`.
+- **Not requested**: `desktop.*`, `settings.*`, `random.*`, `locks.*`, `state.*`, and other desktop/state capabilities.
 
 ## License
 
-Apache-2.0
+- This plugin is released as a whole under **AGPL-3.0-only**; see `LICENSE` for the full text.
+- The original `magpie-ccode` code is licensed under **Apache-2.0**; the original license text is preserved verbatim at `licenses/Apache-2.0`.
+- See `NOTICE` for the derivation, original attribution, and official SDK information: `agent2api-wasm-sdk` comes from [ProvidersPlugin/Agent2Providers](https://github.com/ProvidersPlugin/Agent2Providers), pinned at revision `06f39dd8b81ffddc7bb4892c68c6e7eda00cdd4e`, and is licensed under **AGPL-3.0-only**.

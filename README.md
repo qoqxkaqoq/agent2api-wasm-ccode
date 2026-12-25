@@ -1,42 +1,79 @@
-# magpie-ccode
+# Agent2API CCode Provider
 
-把 [CCode](https://ccode.si)（"the coding agent for every model, in your terminal"）的订阅接入 [magpie](https://usemagpie.ai) 的供应商插件。
+[English](README.en.md)
 
-- **订阅**：CCode 自家的 Free（$10/月）/ Starter（$1 买 $5）/ Pro（$10 买 $70）plan，同一份 API key（[app.ccode.si/keys](https://app.ccode.si/keys) 创建），登录即用。
-- **模型**：GLM 5.3 / GLM 5.3 Flash / Kimi K3.1 Pro / DeepSeek V4.1 Flash / Qwen 4 Max / Qwen 3.8 Max（全部 1M 上下文），目录运行时拉取（`GET /v1/models`），拉不到时回落到内置静态表。
-- **计量**：CCode plan 的美元额度窗口（5 小时 / 周 / 月，`GET /v1/limits`）+ 付费 plan 的 credits 余额（`GET /v1/key`），显示在 magpie 的账号用量里。
+把 [CCode](https://ccode.si)（ccode.si）订阅接入 [Agent2API](https://github.com/aimod-cc/Agent2API) 的原生 Rust/WASM 供应商插件。
+
+- **插件 ID**：`agent2api-wasm-ccode`
+- **提供商**：`ccode`
+- **版本**：`0.2.2`
+- **入口**：`wasm32-unknown-unknown` → `ccode.wasm`
+
+> **验证状态**：本仓库已完成实现与本地打包校验，但**尚未在真实 Agent2API 中安装，也未使用真实 CCode 账号进行真实网络验证**。`wasm.json` 中的 `verified` 保持 `false`。
+
+## 功能
+
+- **API Key 登录**：在 [app.ccode.si/keys](https://app.ccode.si/keys) 创建 `sk-` 开头的 API Key，在 Agent2API 的 CCode 供应商中粘贴登录；也支持从凭据文本导入。
+- **动态模型目录**：通过 `GET https://api.ccode.si/v1/models` 拉取模型（60 秒缓存），过滤 `-free` 孪生条目；拉取失败时回退到内置的 6 个静态模型（GLM 5.3 / GLM 5.3 Flash / Kimi K3.1 Pro / DeepSeek V4.1 Flash / Qwen 4 Max / Qwen 3.8 Max）。
+- **流式聊天**：通过 `POST https://api.ccode.si/v1/chat/completions` 转发 OpenAI 兼容的 SSE 流式对话，保留调用方的 messages、工具与思考参数。
+- **额度查询**：通过 `GET /v1/limits` 读取 5 小时 / 周 / 月美元额度窗口，通过 `GET /v1/key` 读取付费套餐 credits 余额。
+
+## 套餐与外部 API 边界
+
+按 CCode 官方文档，**Free 套餐仅限在 CCode 官方 App 内使用**；从外部工具调用 API 需要 **Starter 或 Pro** 套餐。如果使用 Free API Key 从外部调用，上游可能返回 `403 plan_required`；插件会提示该错误，不会绕过限制。
+
+本插件**不伪装官方客户端**：不发送 `x-ccode-client` 标识头，不伪造官方 User-Agent，也**不注入或改写 system prompt**。
 
 ## 安装
 
-在 magpie 的插件设置里以 GitHub 源安装：
+先按下方“构建”生成 ZIP，然后在 Agent2API 中：
 
-```
-aqiu817/magpie-ccode
-```
+1. 打开 **插件 → 更多操作 → 从文件安装**。
+2. 选择本地 ZIP：`dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip`。
+3. 核对安装前显示的来源 `https://api.ccode.si` 与权限列表，确认安装。
 
-## 登录
+本说明不表示插件已在本机安装或已通过真实网络验证。
 
-1. 在 [app.ccode.si/keys](https://app.ccode.si/keys) 创建 API key。
-2. magpie 里对 CCode 供应商点登录，粘贴 key。
+## 构建
 
-## 工作方式
-
-- chat 请求走 OpenAI 兼容的 `/v1/chat/completions`（magpie 网关自动转换），插件在每只请求上补 `x-ccode-client: ccode/1.12.2` 客户端标识头与自定义 User-Agent。
-- 免费额度：CCode free plan 每月 $10（5 小时 $2 / 周 $5），并发 4、30 RPM。额度按模型官方价扣（GLM 5.3 Flash 最省，约 5.6K 次/月；DeepSeek V4.1 Flash 约 23K 次/月）。
-
-## 已知边界（请读）
-
-- **free plan 的外部调用与官方文档存在出入**：CCode 文档（[docs/api](https://ccode.si/docs/api)）写明 "Other tools need a paid plan. The Free plan and launch offers work in the CCode app only"；本插件在请求上带 `x-ccode-client: ccode/1.12.2` 客户端标识，实测（2026-11-28）服务端按该头放行了 free key。这是当前服务端的实际行为，不是文档承诺——官方随时可能收紧。届时 free key 的请求会收到 `403 plan_required`，插件把它翻译成双语提示（升级 Starter/Pro 或回官方应用），不会重试打爆额度。
-- `-free` 后缀的孪生模型（目录里与正名同价）被有意过滤：外部调用同样消耗月池且上游会额外注入系统 prompt，没有收益。
-- 不支持服务端工具（web search 等，上游 400 `unsupported_feature`）；magpie 的工具都是客户端 function tool，不受影响。
-- 429 / 503 / 529 按 `Retry-After` 退避；目录刷新 60s 一次，限流时退避到 `Retry-After`。
-
-## 开发
+需要 Rust stable、`wasm32-unknown-unknown` target 与 Python 3.11+（打包脚本使用标准库 `tomllib`）。
 
 ```bash
-npm test        # node --test test/*.test.mjs
+rustup target add wasm32-unknown-unknown
+cargo test --locked
+cargo build --release --target wasm32-unknown-unknown --locked
+python -I scripts/pack.py
 ```
 
-## License
+产物：
 
-Apache-2.0
+- `target/wasm32-unknown-unknown/release/agent2api_wasm_ccode.wasm`
+- `dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip`
+- `dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip.sha256`
+
+仅校验清单、资源与许可（无需已构建的 wasm）：
+
+```bash
+python -I scripts/pack.py --validate-only
+```
+
+也可显式指定 wasm 与输出目录：
+
+```bash
+python -I scripts/pack.py --wasm path/to/ccode.wasm --output-dir dist
+```
+
+## 权限与网络白名单
+
+`wasm.json` 声明最小权限：
+
+- **网络来源**：仅 `https://api.ccode.si`（精确 origin，无通配符、无路径）。
+- **能力**：`http.v1`、`resources.v1`、`http.timeout.v1`、`accounts.cas.v1`、`accounts.identity.v1`、`clock.v1`、`catalog.v1`、`chat.stream.v1`、`login.forms.v1`、`errors.v1`。
+- **资源**：`memory_mib: 128`、`concurrency: 4`、`verified: false`。
+- **未申请**：`desktop.*`、`settings.*`、`random.*`、`locks.*`、`state.*` 等权限。
+
+## 许可
+
+- 本插件整体按 **AGPL-3.0-only** 发布，完整文本见 `LICENSE`。
+- 原 `magpie-ccode` 代码为 **Apache-2.0**，原许可文本原样保留在 `licenses/Apache-2.0`。
+- 改造来源、原归属与官方 SDK 信息见 `NOTICE`：`agent2api-wasm-sdk` 来自 [ProvidersPlugin/Agent2Providers](https://github.com/ProvidersPlugin/Agent2Providers)，固定 revision `06f39dd8b81ffddc7bb4892c68c6e7eda00cdd4e`，许可为 **AGPL-3.0-only**。

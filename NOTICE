@@ -1,0 +1,29 @@
+agent2api-wasm-ccode
+Copyright (c) 2026 aqiu817
+
+This project is licensed under the GNU Affero General Public License v3.0 only
+(AGPL-3.0-only). See LICENSE for the full license text.
+
+Original project and attribution
+--------------------------------
+This plugin is derived from the original magpie-ccode project:
+  https://github.com/aqiu817/magpie-ccode
+  Author: aqiu817
+  Original license: Apache-2.0 (preserved verbatim at licenses/Apache-2.0)
+
+On 2026-12-25 the plugin was rewritten as a native Agent2API Rust/WASM provider
+(agent2api-wasm-ccode, provider ccode, version 0.2.2). The original project
+attribution and copyright notice are retained; the original Apache-2.0 license
+text remains available in licenses/Apache-2.0.
+
+Official SDK
+------------
+This plugin uses the official Agent2API WASM SDK from ProvidersPlugin/Agent2Providers:
+  https://github.com/ProvidersPlugin/Agent2Providers
+  Pinned revision: 06f39dd8b81ffddc7bb4892c68c6e7eda00cdd4e
+  Crate: agent2api-wasm-sdk
+  License: AGPL-3.0-only
+
+The official Agent2Providers repository was used as a read-only protocol
+reference. Its provider-specific credential, desktop-import, and gate-bypass
+code was not copied.

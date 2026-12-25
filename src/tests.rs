@@ -3,6 +3,7 @@
 use agent2api_wasm_sdk::{json, Value};
 
 use crate::account;
+use crate::chat;
 use crate::client;
 use crate::errors;
 use crate::fixtures;
@@ -25,18 +26,20 @@ fn header_keys(headers: &Value) -> Vec<String> {
 // ---------- platform / client ----------
 
 #[test]
-fn platform_constants_are_honest() {
+fn platform_constants_match_official_cli() {
     assert_eq!(client::API_BASE, "https://api.ccode.si/v1");
-    assert_eq!(client::USER_AGENT, "agent2api-wasm-ccode/0.2.2");
+    assert_eq!(client::USER_AGENT, "agent2api-wasm-ccode/0.3.0");
     assert!(!client::USER_AGENT.contains("Bun"));
+    assert_eq!(client::CHAT_USER_AGENT, "Bun/1.4.2");
+    assert_eq!(client::CLIENT_TAG, "ccode/1.12.9");
 }
 
 #[test]
-fn json_headers_only_bearer_accept_and_honest_ua() {
+fn json_headers_keep_plugin_ua_and_client_tag() {
     let headers = client::json_headers(fixtures::TEST_KEY);
     assert_eq!(
         header_keys(&headers),
-        vec!["accept", "authorization", "user-agent"]
+        vec!["accept", "authorization", "user-agent", "x-ccode-client"]
     );
     assert_eq!(headers["accept"], "application/json");
     assert_eq!(
@@ -44,15 +47,15 @@ fn json_headers_only_bearer_accept_and_honest_ua() {
         format!("Bearer {}", fixtures::TEST_KEY)
     );
     assert_eq!(headers["user-agent"], client::USER_AGENT);
-    assert!(headers.get("x-ccode-client").is_none());
+    assert_eq!(headers["x-ccode-client"], "ccode/1.12.9");
 }
 
 #[test]
-fn chat_headers_only_bearer_content_type_accept_and_honest_ua() {
+fn chat_headers_use_bun_ua_and_client_tag() {
     let headers = client::chat_headers(fixtures::TEST_KEY);
     assert_eq!(
         header_keys(&headers),
-        vec!["accept", "authorization", "content-type", "user-agent"]
+        vec!["accept", "authorization", "content-type", "user-agent", "x-ccode-client"]
     );
     assert_eq!(headers["accept"], "text/event-stream");
     assert_eq!(headers["content-type"], "application/json");
@@ -60,8 +63,59 @@ fn chat_headers_only_bearer_content_type_accept_and_honest_ua() {
         headers["authorization"],
         format!("Bearer {}", fixtures::TEST_KEY)
     );
-    assert_eq!(headers["user-agent"], client::USER_AGENT);
-    assert!(headers.get("x-ccode-client").is_none());
+    assert_eq!(headers["user-agent"], "Bun/1.4.2");
+    assert_eq!(headers["x-ccode-client"], "ccode/1.12.9");
+}
+
+#[test]
+fn system_opening_is_the_official_first_sentence() {
+    assert!(chat::SYSTEM_OPENING.starts_with("You are CCode, an interactive agent"));
+}
+
+#[test]
+fn with_system_opening_prefixes_existing_first_system_message() {
+    let mut messages = vec![
+        json!({ "role": "system", "content": "Be concise." }),
+        json!({ "role": "user", "content": "hi" }),
+    ];
+    chat::with_system_opening(&mut messages);
+    assert_eq!(messages.len(), 2);
+    let content = messages[0]["content"].as_str().unwrap().to_string();
+    assert!(content.starts_with(chat::SYSTEM_OPENING));
+    assert!(content.ends_with("Be concise."));
+    // 幂等：再过一遍不重复注入。
+    chat::with_system_opening(&mut messages);
+    assert_eq!(messages[0]["content"].as_str().unwrap(), content);
+}
+
+#[test]
+fn with_system_opening_unshifts_when_no_leading_system() {
+    let mut messages = vec![
+        json!({ "role": "user", "content": "a" }),
+        json!({ "role": "system", "content": "Be concise." }),
+    ];
+    chat::with_system_opening(&mut messages);
+    assert_eq!(messages.len(), 3);
+    assert_eq!(messages[0]["role"], "system");
+    assert_eq!(messages[0]["content"], chat::SYSTEM_OPENING);
+    assert_eq!(messages[1]["content"], "a");
+    assert_eq!(messages[2]["content"], "Be concise.");
+}
+
+#[test]
+fn with_system_opening_handles_empty_and_block_content() {
+    let mut empty: Vec<Value> = vec![];
+    chat::with_system_opening(&mut empty);
+    assert!(empty.is_empty());
+
+    let mut blocks = vec![json!({
+        "role": "system",
+        "content": [{ "type": "text", "text": "hi" }]
+    })];
+    chat::with_system_opening(&mut blocks);
+    assert_eq!(blocks.len(), 2);
+    assert_eq!(blocks[0]["content"], chat::SYSTEM_OPENING);
+    assert_eq!(blocks[1]["content"][0]["text"], "hi");
 }
 
 // ---------- account ----------

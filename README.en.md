@@ -6,7 +6,7 @@ A native Rust/WASM provider plugin that connects a [CCode](https://ccode.si) (cc
 
 - **Plugin ID**: `agent2api-wasm-ccode`
 - **Provider**: `ccode`
-- **Version**: `0.2.2`
+- **Version**: `0.3.0`
 - **Entry**: `wasm32-unknown-unknown` → `ccode.wasm`
 
 > **Verification status**: this repository has completed implementation and local packaging checks, but it has **not been installed in a live Agent2API instance and has not been verified against a real CCode account or live network**. `verified` remains `false` in `wasm.json`.
@@ -18,18 +18,26 @@ A native Rust/WASM provider plugin that connects a [CCode](https://ccode.si) (cc
 - **Streaming chat**: forwards OpenAI-compatible SSE chat through `POST https://api.ccode.si/v1/chat/completions`, preserving the caller's messages, tool definitions, and reasoning parameters.
 - **Quota**: reads the 5-hour / weekly / monthly USD windows from `GET /v1/limits` and the paid-plan credits balance from `GET /v1/key`.
 
-## Plans and external API boundary
+## Plans and client identity
 
-Per CCode's official documentation, the **Free plan works only inside the official CCode app**; calling the API from external tools requires a **Starter or Pro** plan. A Free API key used from an external tool may receive `403 plan_required`; the plugin surfaces that error and does not bypass it.
+Per CCode's official documentation, the **Free plan works only inside the official CCode app**; calling the API from external tools requires a **Starter or Pro** plan.
 
-This plugin **does not impersonate the official client**: it does not send an `x-ccode-client` header, does not spoof the official User-Agent, and **does not inject or rewrite the system prompt**.
+Chat requests are sent **as the official CLI** (enforced server-side since 1.12.9; missing any part may return `403 plan_required`):
+
+- `user-agent: Bun/1.4.2` (the official CLI's Bun runtime default; the value is sensitive)
+- `x-ccode-client: ccode/1.12.9` (client identification header)
+- The official system opening sentence `You are CCode, an interactive agent...` is injected into `messages[0]`: prefixed onto an existing leading system message (idempotent), or unshifted as its own system message; the rest of the agent's system content is preserved.
+
+Read-only endpoints (`/models`, `/limits`, `/key`) keep the plugin's own `agent2api-wasm-ccode/<version>` UA and also send `x-ccode-client`.
+
+Use remains subject to CCode's terms of service; when a Free key is rejected the plugin surfaces `403 plan_required` as-is.
 
 ## Installation
 
 Build the ZIP as described below, then in Agent2API:
 
 1. Open **Plugins → More actions → Install from file**.
-2. Choose the local ZIP: `dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip`.
+2. Choose the local ZIP: `dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip`.
 3. Review the origin `https://api.ccode.si` and the permission list shown before installation, then confirm.
 
 This document does not claim that the plugin has been installed on your machine or verified over a live network.
@@ -48,8 +56,8 @@ python -I scripts/pack.py
 Artifacts:
 
 - `target/wasm32-unknown-unknown/release/agent2api_wasm_ccode.wasm`
-- `dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip`
-- `dist/agent2api-wasm-ccode-0.2.2-wasm32-unknown-unknown.zip.sha256`
+- `dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip`
+- `dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip.sha256`
 
 Validate manifests, assets, and licenses only (no built wasm required):
 

@@ -12,7 +12,7 @@ This plugin is derived from the original magpie-ccode project:
   Original license: Apache-2.0 (preserved verbatim at licenses/Apache-2.0)
 
 On 2026-12-25 the plugin was rewritten as a native Agent2API Rust/WASM provider
-(agent2api-wasm-ccode, provider ccode, version 0.2.2). The original project
+(agent2api-wasm-ccode, provider ccode, version 0.3.0). The original project
 attribution and copyright notice are retained; the original Apache-2.0 license
 text remains available in licenses/Apache-2.0.
 

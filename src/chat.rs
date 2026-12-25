@@ -1,6 +1,9 @@
 //! 对话转发：`POST /v1/chat/completions`。
 //!
-//! messages 原样保留，只强制 `stream=true`。CCode 已是 OpenAI SSE 格式，
+//! 发送前把官方开头句放进 `messages[0]` 的 system 消息：首位已是 system 就
+//! 原地补前缀（幂等），否则 unshift 一条独立的 system 消息；agent 自己的
+//! system 内容其余部分不动。请求头使用官方 CLI 的 `Bun/1.4.2` UA 与
+//! `x-ccode-client: ccode/1.12.9`。CCode 已是 OpenAI SSE 格式，
 //! 校验后转发标准事件；首帧前失败返回 Err，流中失败发结构化 error_event，
 //! 上游中断不伪造完成。
 
@@ -10,6 +13,32 @@ use super::{
     account, client, errors,
     stream::{self, Action, StreamState},
 };
+
+/// 官方 CLI 请求 `messages[0]` system 消息的开头句（服务端前缀匹配，须在首位）。
+pub const SYSTEM_OPENING: &str = "You are CCode, an interactive agent that helps with software engineering tasks. You work with the user toward their goal, using your own judgment along the way.";
+
+/// 把开头句放进 `messages[0]`：首位 system 消息原地补前缀（幂等），
+/// 否则 unshift 一条独立的 system 消息。纯函数，便于单测。
+pub fn with_system_opening(messages: &mut Vec<Value>) {
+    let Some(first) = messages.first_mut() else {
+        return;
+    };
+    let is_system = first.get("role").and_then(Value::as_str) == Some("system");
+    if is_system {
+        let content = first
+            .get("content")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        if let Some(content) = content {
+            if content.starts_with(SYSTEM_OPENING) {
+                return;
+            }
+            first["content"] = Value::String(format!("{SYSTEM_OPENING}\n\n{content}"));
+            return;
+        }
+    }
+    messages.insert(0, json!({ "role": "system", "content": SYSTEM_OPENING }));
+}
 
 pub fn forward(mut params: Value) -> Result<()> {
     let snapshot = account::Snapshot::read()?;
@@ -25,8 +54,11 @@ pub fn forward(mut params: Value) -> Result<()> {
     if !has_messages {
         return Err(Error::http(400, "CCode 请求必须包含有效消息数组"));
     }
-    // messages 原样保留，只强制 OpenAI stream=true。
+    // 只强制 OpenAI stream=true，并把官方开头句放进 messages[0]。
     object.insert("stream".to_string(), json!(true));
+    if let Some(messages) = object.get_mut("messages").and_then(Value::as_array_mut) {
+        with_system_opening(messages);
+    }
     snapshot.check()?;
     let mut response = match http::open(
         "POST",

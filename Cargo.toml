@@ -1,6 +1,6 @@
 [package]
 name = "agent2api-wasm-ccode"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 description = "Agent2API native WASM provider for CCode (ccode.si) subscriptions"

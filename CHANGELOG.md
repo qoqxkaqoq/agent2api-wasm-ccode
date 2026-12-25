@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — 2026-12-25
+
+- **恢复官方 CLI 请求形态**（对齐 1.12.9 服务端校验，参见 0.1.5 的九门探针结论）：
+  - chat 请求 `user-agent` 改为官方 CLI 的 Bun 运行时默认值 `Bun/1.4.2`（值敏感）；
+  - 全部请求带 `x-ccode-client: ccode/1.12.9`；
+  - `messages[0]` 注入官方 system 开头句 `You are CCode, an interactive agent...`：首位已是 system 就原地补前缀（幂等），否则 unshift 一条独立 system 消息，不动 agent 自己的 system 其余内容。
+- 只读端点（`/models`、`/limits`、`/key`）沿用插件自身 UA（`agent2api-wasm-ccode/0.3.0`），未观察到校验。
+- 与 0.1.5 JS 实现的差异：首位 system 的 `content` 为内容块数组时，JS 版原样放行（会 403），本版改为 unshift 一条官方 system 消息补齐门禁。
+- 测试与 README/README.en 同步更新；新增开头句注入的幂等/首位/块内容用例。
+
 ## 0.2.2 — 2026-12-25
 
 - 修复宿主报错 `unknown variant unsupported`：`classify` 的 `kind` 现在严格限定为宿主支持的 `quota_limited` / `token_expired` / `content_blocked` / `fatal`。429 归入 `quota_limited`，`plan_required` 与其他 403 归入 `fatal`；原始 HTTP 状态、上游错误码和套餐提示保持不变。

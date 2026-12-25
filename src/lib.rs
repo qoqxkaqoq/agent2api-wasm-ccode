@@ -1,7 +1,8 @@
 //! CCode (ccode.si) 原生 Agent2API WASM 提供商。
 //!
 //! 支持 sk- API Key 手动粘贴与凭据文本导入、OpenAI 兼容的流式对话、实时模型目录与
-//! 美元额度查询。不伪装官方客户端（不带 x-ccode-client / Bun UA，不注入系统提示），
+//! 美元额度查询。chat 请求按官方 CLI 身份发送（Bun/1.4.2 UA、`x-ccode-client:
+//! ccode/1.12.9`，并在 `messages[0]` 注入官方 system 开头句），
 //! 不读取或保存桌面端登录态。
 
 mod account;

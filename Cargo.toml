@@ -4,7 +4,7 @@ version = "0.3.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 description = "Agent2API native WASM provider for CCode (ccode.si) subscriptions"
-repository = "https://github.com/aqiu817/magpie-ccode"
+repository = "https://github.com/qoqxkaqoq/agent2api-wasm-ccode"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

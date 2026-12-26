@@ -55,7 +55,13 @@ fn chat_headers_use_bun_ua_and_client_tag() {
     let headers = client::chat_headers(fixtures::TEST_KEY);
     assert_eq!(
         header_keys(&headers),
-        vec!["accept", "authorization", "content-type", "user-agent", "x-ccode-client"]
+        vec![
+            "accept",
+            "authorization",
+            "content-type",
+            "user-agent",
+            "x-ccode-client"
+        ]
     );
     assert_eq!(headers["accept"], "text/event-stream");
     assert_eq!(headers["content-type"], "application/json");

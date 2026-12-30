@@ -6,7 +6,7 @@ A native Rust/WASM provider plugin that connects a [CCode](https://ccode.si) (cc
 
 - **Plugin ID**: `agent2api-wasm-ccode`
 - **Provider**: `ccode`
-- **Version**: `0.3.0`
+- **Version**: `0.3.1`
 - **Entry**: `wasm32-unknown-unknown` → `ccode.wasm`
 
 > **Verification status**: this repository has completed implementation and local packaging checks, but it has **not been installed in a live Agent2API instance and has not been verified against a real CCode account or live network**. `verified` remains `false` in `wasm.json`.
@@ -37,7 +37,7 @@ Use remains subject to CCode's terms of service; when a Free key is rejected the
 Build the ZIP as described below, then in Agent2API:
 
 1. Open **Plugins → More actions → Install from file**.
-2. Choose the local ZIP: `dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip`.
+2. Choose the local ZIP: `dist/agent2api-wasm-ccode-0.3.1-wasm32-unknown-unknown.zip`.
 3. Review the origin `https://api.ccode.si` and the permission list shown before installation, then confirm.
 
 This document does not claim that the plugin has been installed on your machine or verified over a live network.
@@ -56,8 +56,8 @@ python -I scripts/pack.py
 Artifacts:
 
 - `target/wasm32-unknown-unknown/release/agent2api_wasm_ccode.wasm`
-- `dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip`
-- `dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip.sha256`
+- `dist/agent2api-wasm-ccode-0.3.1-wasm32-unknown-unknown.zip`
+- `dist/agent2api-wasm-ccode-0.3.1-wasm32-unknown-unknown.zip.sha256`
 
 Validate manifests, assets, and licenses only (no built wasm required):
 

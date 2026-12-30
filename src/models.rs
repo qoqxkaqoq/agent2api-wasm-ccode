@@ -259,7 +259,23 @@ fn fetch_models(key: &str, identity: &str) -> Result<Value> {
     build_refreshed(&response.data, &base, now)
 }
 
+/// 宿主未授予账号上下文（`params.account` 为空）时的提示。
+///
+/// 这种调用来自主程序的全局「刷新模型列表」（没有指定账号、也没有可选的 CCode 账号）。
+/// 此时**不能**调用 `account.get`：主程序会以 `forbidden`「当前操作未被主程序授予账号上下文」
+/// 拒绝，而 `forbidden` 属于必须原样传播的宿主失败，用户就会看到
+/// 「刷新模型列表失败：当前操作未被主程序授予账号上下文」。
+pub const NO_ACCOUNT_MESSAGE: &str = "CCode 模型目录刷新需要账号：本次调用未指定 CCode 账号，已保留当前清单；请先在 CCode 供应商下添加 sk- API Key 账号";
+
 pub fn refresh(params: &Value) -> Result<Value> {
+    if params["account"].as_str().is_none_or(str::is_empty) {
+        let previous = cached().unwrap_or_else(|_| fallback_snapshot());
+        return Ok(outcome(
+            previous,
+            false,
+            Some(NO_ACCOUNT_MESSAGE.to_string()),
+        ));
+    }
     let previous = cached()?;
     let force = params["force"].as_bool().unwrap_or(false);
     let now = sdk::now();

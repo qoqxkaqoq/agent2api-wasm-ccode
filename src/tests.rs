@@ -28,7 +28,7 @@ fn header_keys(headers: &Value) -> Vec<String> {
 #[test]
 fn platform_constants_match_official_cli() {
     assert_eq!(client::API_BASE, "https://api.ccode.si/v1");
-    assert_eq!(client::USER_AGENT, "agent2api-wasm-ccode/0.3.0");
+    assert_eq!(client::USER_AGENT, "agent2api-wasm-ccode/0.3.1");
     assert!(!client::USER_AGENT.contains("Bun"));
     assert_eq!(client::CHAT_USER_AGENT, "Bun/1.4.2");
     assert_eq!(client::CLIENT_TAG, "ccode/1.12.9");
@@ -387,6 +387,27 @@ fn models_backoff_uses_at_least_ttl() {
         models::backoff_until(now, Some("garbage")),
         now + models::TTL_MS
     );
+}
+
+#[test]
+fn refresh_without_account_keeps_catalog_and_skips_account_read() {
+    // 宿主全局刷新可能不带账号：不能调用 account.get（主程序会以 forbidden 拒绝），
+    // 直接保留当前清单并说明原因。
+    for params in [
+        json!({}),
+        json!({ "account": "" }),
+        json!({ "account": "", "force": true }),
+    ] {
+        let result = models::refresh(&params).unwrap();
+        assert_eq!(result["refreshed"], false);
+        assert_eq!(result["count"], 6);
+        assert_eq!(result["models"], json!(models::fallback_models()));
+        assert_eq!(result["message"], models::NO_ACCOUNT_MESSAGE);
+        assert!(result["message"]
+            .as_str()
+            .unwrap()
+            .contains("未指定 CCode 账号"));
+    }
 }
 
 #[test]
@@ -978,6 +999,8 @@ fn metadata_exposes_provider_capabilities_and_defaults() {
     assert_eq!(meta["capabilities"]["chat"], true);
     assert_eq!(meta["capabilities"]["refresh"], false);
     assert_eq!(meta["capabilities"]["model_refresh"], true);
+    // 目录刷新需要账号凭据：声明后宿主在全局刷新时会自动选一个 CCode 账号。
+    assert_eq!(meta["capabilities"]["refresh_uses_account"], true);
     assert_eq!(meta["capabilities"]["usage"], true);
     assert_eq!(meta["login_methods"][0]["kind"], "token");
     assert_eq!(meta["default_models"].as_array().unwrap().len(), 6);

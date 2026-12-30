@@ -6,7 +6,7 @@
 
 - **插件 ID**：`agent2api-wasm-ccode`
 - **提供商**：`ccode`
-- **版本**：`0.3.0`
+- **版本**：`0.3.1`
 - **入口**：`wasm32-unknown-unknown` → `ccode.wasm`
 
 > **验证状态**：本仓库已完成实现与本地打包校验，但**尚未在真实 Agent2API 中安装，也未使用真实 CCode 账号进行真实网络验证**。`wasm.json` 中的 `verified` 保持 `false`。
@@ -37,7 +37,7 @@
 先按下方“构建”生成 ZIP，然后在 Agent2API 中：
 
 1. 打开 **插件 → 更多操作 → 从文件安装**。
-2. 选择本地 ZIP：`dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip`。
+2. 选择本地 ZIP：`dist/agent2api-wasm-ccode-0.3.1-wasm32-unknown-unknown.zip`。
 3. 核对安装前显示的来源 `https://api.ccode.si` 与权限列表，确认安装。
 
 本说明不表示插件已在本机安装或已通过真实网络验证。
@@ -56,8 +56,8 @@ python -I scripts/pack.py
 产物：
 
 - `target/wasm32-unknown-unknown/release/agent2api_wasm_ccode.wasm`
-- `dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip`
-- `dist/agent2api-wasm-ccode-0.3.0-wasm32-unknown-unknown.zip.sha256`
+- `dist/agent2api-wasm-ccode-0.3.1-wasm32-unknown-unknown.zip`
+- `dist/agent2api-wasm-ccode-0.3.1-wasm32-unknown-unknown.zip.sha256`
 
 仅校验清单、资源与许可（无需已构建的 wasm）：
 

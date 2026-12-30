@@ -2,7 +2,7 @@
   "id": "agent2api-wasm-ccode",
   "name": "CCode",
   "description": "把 CCode（ccode.si）订阅接入 Agent2API：支持 sk- API Key 手动粘贴与凭据文本导入、带思考与工具的流式对话、/v1/models 实时模型目录（60 秒缓存并回退 6 个静态模型）以及 5 小时/周/月美元额度与付费余额查询。按官方文档 Free plan 仅限 CCode 官方应用内使用，外部调用需要 Starter 或 Pro 套餐。",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "protocol": 1,
   "license": "AGPL-3.0-only",
   "providers": [
